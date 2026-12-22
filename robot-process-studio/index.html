@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<title>Robot Process Studio — Aakash Luharpanchal</title>
+<meta name="description" content="Robot Process Studio: ROS 2 software that takes a part's CAD file to an unattended shift of finished parts on industrial robots. Designed and built by Aakash Luharpanchal." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Robot Process Studio — from CAD to a running robot line" />
+<meta property="og:description" content="Seven simulated robots on three lines make one product, planned from CAD by one program. Designed and built by Aakash Luharpanchal." />
+<meta property="og:image" content="https://aakashluharpanchal.github.io/media/line-film.jpg" />
+<style>
+  :root {
+    --ink: #1d1d1f; --muted: #6e6e73; --subtle: #86868b; --line: #d2d2d7;
+    --page: #ffffff; --section: #f5f5f7; --blue: #0071e3; --blue-dark: #2997ff;
+    --night: #000000; --night-card: #1d1d1f; --night-muted: #a1a1a6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+                 "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink); background: var(--page);
+    -webkit-font-smoothing: antialiased; line-height: 1.5;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  section { padding: 96px 0; }
+  .alt { background: var(--section); }
+  .night { background: var(--night); color: #f5f5f7; }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .12em;
+             text-transform: uppercase; color: var(--blue); margin-bottom: 14px; }
+  .night .eyebrow { color: var(--blue-dark); }
+  h1 { font-size: clamp(2.8rem, 7vw, 5.2rem); line-height: 1.04;
+       letter-spacing: -.04em; font-weight: 700; }
+  h2 { font-size: clamp(2rem, 4.2vw, 3.2rem); line-height: 1.08;
+       letter-spacing: -.03em; font-weight: 700; margin-bottom: 18px; }
+  h3 { font-size: 20px; letter-spacing: -.01em; font-weight: 600; margin-bottom: 8px; }
+  .lead { font-size: clamp(1.1rem, 2vw, 1.4rem); color: var(--muted);
+          max-width: 760px; line-height: 1.45; }
+  .night .lead { color: var(--night-muted); }
+  p + p { margin-top: 12px; }
+
+  /* top bar */
+  .bar { position: sticky; top: 0; z-index: 10; backdrop-filter: saturate(180%) blur(20px);
+         background: rgba(255,255,255,.78); border-bottom: 1px solid rgba(0,0,0,.08); }
+  .bar .wrap { display: flex; align-items: center; justify-content: space-between; height: 52px; }
+  .bar a { color: var(--ink); font-size: 14px; }
+  .bar nav { display: flex; gap: 24px; }
+  .bar nav a { color: var(--muted); }
+  @media (max-width: 720px) { .bar nav { display: none; } }
+
+  /* hero */
+  .hero { padding: 96px 0 72px; text-align: center; }
+  .hero .lead { margin: 22px auto 0; }
+  .by { margin-top: 18px; font-size: 15px; color: var(--night-muted); }
+  .film { margin-top: 56px; border-radius: 22px; overflow: hidden; background: #000;
+          box-shadow: 0 30px 90px rgba(0,113,227,.18), 0 20px 60px rgba(0,0,0,.6); }
+  .film video { display: block; width: 100%; height: auto; }
+  .note { font-size: 13px; color: var(--subtle); margin-top: 14px; }
+  .buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
+  .btn { display: inline-block; padding: 12px 24px; border-radius: 980px; font-size: 15px;
+         font-weight: 500; background: var(--blue); color: #fff; }
+  .btn:hover { background: #0077ed; text-decoration: none; }
+  .btn.ghost { background: transparent; color: var(--blue-dark); border: 1px solid #424245; }
+  .btn.ghost:hover { border-color: var(--blue-dark); }
+
+  /* numbers */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+           gap: 12px; margin-top: 56px; text-align: left; }
+  .stat { background: var(--night-card); border-radius: 18px; padding: 24px; }
+  .stat b { display: block; font-size: 36px; letter-spacing: -.03em; color: #f5f5f7; }
+  .stat span { display: block; font-size: 14px; color: var(--night-muted); margin-top: 4px; }
+
+  /* cards */
+  .grid { display: grid; gap: 14px; margin-top: 48px; }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  @media (max-width: 520px) { .g2 { grid-template-columns: 1fr; } }
+  .card { background: var(--page); border-radius: 18px; padding: 28px; }
+  .alt .card { background: var(--page); }
+  section:not(.alt):not(.night) .card { background: var(--section); }
+  .card p { color: var(--muted); font-size: 15px; }
+  .num { display: inline-flex; width: 30px; height: 30px; border-radius: 50%;
+         background: var(--blue); color: #fff; font-size: 14px; font-weight: 600;
+         align-items: center; justify-content: center; margin-bottom: 14px; }
+
+  /* pictures */
+  figure { border-radius: 18px; overflow: hidden; background: var(--page);
+           box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+  section:not(.alt) figure { background: var(--section); }
+  figure a { display: block; }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { padding: 16px 20px 20px; font-size: 14px; color: var(--muted); }
+  figcaption b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 2px; }
+  .wide { grid-column: 1 / -1; }
+
+  /* split rows */
+  .split { display: grid; grid-template-columns: 1fr 1.25fr; gap: 56px; align-items: center; }
+  .split.flip { grid-template-columns: 1.25fr 1fr; }
+  .split.flip > :first-child { order: 2; }
+  @media (max-width: 900px) { .split, .split.flip { grid-template-columns: 1fr; gap: 32px; }
+                              .split.flip > :first-child { order: 0; } }
+  ul.ticks { list-style: none; margin-top: 20px; }
+  ul.ticks li { position: relative; padding-left: 26px; margin-top: 10px; color: var(--muted); font-size: 16px; }
+  ul.ticks li::before { content: ""; position: absolute; left: 0; top: 9px; width: 10px; height: 10px;
+                        border-radius: 50%; background: var(--blue); }
+  ul.ticks b { color: var(--ink); font-weight: 600; }
+
+  /* highlights */
+  .hl { background: var(--night-card); border-radius: 18px; padding: 28px; }
+  .hl h3 { color: #f5f5f7; }
+  .hl p { color: var(--night-muted); font-size: 15px; }
+  .hl .big { font-size: 15px; color: var(--blue-dark); font-weight: 600; margin-bottom: 8px; display: block; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+  .chip { font-size: 13px; padding: 6px 14px; border-radius: 980px; background: var(--page);
+          border: 1px solid var(--line); color: var(--ink); }
+
+  .status { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 40px; }
+  .status ol { margin: 10px 0 0 20px; color: var(--muted); font-size: 15px; }
+  .status li { margin-top: 6px; }
+
+  footer { padding: 48px 0 64px; font-size: 13px; color: var(--subtle); border-top: 1px solid var(--line); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a href="/">← Aakash Luharpanchal</a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#factory">Dark Factory</a>
+      <a href="#hmi">HMI</a>
+      <a href="#engineering">Engineering</a>
+      <a href="#source">Source</a>
+    </nav>
+  </div>
+</header>
+
+<section class="night hero">
+  <div class="wrap">
+    <p class="eyebrow">Industrial robot software · ROS 2</p>
+    <h1>Robot Process Studio</h1>
+    <p class="lead">From a part's CAD file to an unattended shift of finished parts, on industrial robots.
+      One program plans the paths, places the cell, proves every job in simulation and runs whole lines.</p>
+    <p class="by">Designed and built by Aakash Luharpanchal</p>
+
+    <div class="film">
+      <video controls playsinline preload="metadata" poster="/media/line-film.jpg"
+             aria-label="Seven simulated robots on three lines make one product: drilling, polishing, sealing, fitting, screws and an inspection that rejects a bad part">
+        <source src="/media/line-film.mp4" type="video/mp4" />
+      </video>
+    </div>
+    <p class="note">88 s, no sound. A Gazebo simulation at ten times speed. The software is real; the robots, parts and measurements are simulated.</p>
+
+    <div class="stats">
+      <div class="stat"><b>7 robots</b><span>on three lines making one product in 11 operations, in one simulation</span></div>
+      <div class="stat"><b>4.9 s</b><span>GPU placement search on a laptop, instead of 101 s on six CPU workers</span></div>
+      <div class="stat"><b>4.7 µs</b><span>per pose: closed-form inverse kinematics in C++, every solution</span></div>
+      <div class="stat"><b>1,200+</b><span>unit tests and 31 end-to-end checks of the real program</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <p class="eyebrow">The problem</p>
+    <h2>Robots can polish. Getting them to do it is the hard part.</h2>
+    <p class="lead">Finishing is one of the last manual steps in many factories: dusty, repetitive and hard to staff.
+      What stops plants from automating it is everything around the robot.</p>
+    <div class="grid g3">
+      <div class="card"><h3>Programming</h3><p>Every new part needs a new robot program: points taught on a pendant, or an offline-programming specialist. In high-mix work that cost eats the saving.</p></div>
+      <div class="card"><h3>The cell layout</h3><p>Whether the arm reaches the whole surface comfortably depends on where the part and robot stand, usually found by trial and error on the shop floor.</p></div>
+      <div class="card"><h3>Running unattended</h3><p>A program finishes one part. A shift needs parts fed in and out, pads changed, bad parts rejected and a plan for every way it can stop.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2>CAD in. Finished parts out.</h2>
+    <div class="grid g3">
+      <div class="card"><span class="num">1</span><h3>Part</h3><p>Import STEP, IGES, STL and more. Click the faces to finish and the edges to follow. Messy supplier CAD is healed on import.</p></div>
+      <div class="card"><span class="num">2</span><h3>Process</h3><p>Polishing, sanding, deburring, drilling, sealing, screw driving, pick-and-place. Patterns are laid on the real curved surface, not a flat projection.</p></div>
+      <div class="card"><span class="num">3</span><h3>Setup</h3><p>Every surface point is coloured by how comfortably the arm reaches it. Best placement searches for a better layout, on the GPU if there is one.</p></div>
+      <div class="card"><span class="num">4</span><h3>Workflow</h3><p>Steps wired on a node canvas with branches and loops: pick, scan, inspect, place, or polish, measure and correct until the part is in spec.</p></div>
+      <div class="card"><span class="num">5</span><h3>Simulation</h3><p>One click starts the whole cell: Gazebo physics, MoveIt planning and the robot's path in 3D. Every job runs on a virtual robot first.</p></div>
+      <div class="card"><span class="num">6</span><h3>Robot and shift</h3><p>The same job file drives a Universal Robots arm through the maker's driver, or a whole line of robots in Dark Factory mode.</p></div>
+    </div>
+
+    <div class="grid g2" style="margin-top:56px">
+      <figure class="wide"><a href="/media/polish-studio.jpg"><img src="/media/polish-studio.jpg" alt="Process Studio: a CAD lens with its cross-hatch polishing toolpath" loading="lazy" /></a>
+        <figcaption><b>Process Studio</b>A lens from CAD with its cross-hatch polishing path, one tab for each step.</figcaption></figure>
+      <figure><a href="/media/studio-setup.jpg"><img src="/media/studio-setup.jpg" alt="The Setup tab with reach colours" loading="lazy" /></a>
+        <figcaption><b>Cell layout and reach</b>Every point coloured by how well the arm reaches it; the winner confirmed in MoveIt.</figcaption></figure>
+      <figure><a href="/media/studio-workflow.jpg"><img src="/media/studio-workflow.jpg" alt="A pick, scan, detect, inspect and place workflow" loading="lazy" /></a>
+        <figcaption><b>Workflows</b>Solid wires set the order; dashed wires carry data such as a detected pose or a pass/fail.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="factory" class="alt">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <p class="eyebrow">Dark Factory</p>
+        <h2>From one cell to a whole line.</h2>
+        <p class="lead">A plant needs to know how many good parts a line makes in a shift, where the bottleneck is and when a person must step in. Dark Factory answers that before anything is bolted down, then runs the shift.</p>
+        <ul class="ticks">
+          <li><b>Lines that make one product:</b> robots change tools, hand parts over, fit and measure them.</li>
+          <li><b>Robots that share a part:</b> one holds it while others drill or polish it.</li>
+          <li><b>Recovery rules</b> for every way a shift can stop: retry, change the pad, park and call someone.</li>
+          <li><b>Simulate</b> gives parts per hour and marks the bottleneck, in line with queueing theory.</li>
+        </ul>
+      </div>
+      <figure><a href="/media/factory-simulation.jpg"><img src="/media/factory-simulation.jpg" alt="Seven simulated robots on three lines" loading="lazy" /></a>
+        <figcaption><b>Seven robots, three lines</b>Machining, polishing and assembly in one Gazebo simulation.</figcaption></figure>
+    </div>
+    <div class="grid g2" style="margin-top:56px">
+      <figure><a href="/media/studio-factory-setup.jpg"><img src="/media/studio-factory-setup.jpg" alt="Factory Setup: a caged line of three robots" loading="lazy" /></a>
+        <figcaption><b>Factory Setup</b>Cells, feeders, conveyors, hand-overs and fences on one floor, with reach zones.</figcaption></figure>
+      <figure><a href="/media/studio-factory-workflow.jpg"><img src="/media/studio-factory-workflow.jpg" alt="Factory Workflow with the bottleneck marked" loading="lazy" /></a>
+        <figcaption><b>Factory Workflow</b>Load, polish, inspect, unload, with the bottleneck marked.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="hmi">
+  <div class="wrap">
+    <div class="split flip">
+      <div>
+        <p class="eyebrow">Operator HMI and digital twin</p>
+        <h2>Feels like the robot's own controller.</h2>
+        <p class="lead">A shop-floor panel laid out like a machine-tool control: CYCLE START, FEED HOLD, feed override, user and tool frames, alarms. A web page served by the cell, on the PC or any phone.</p>
+        <ul class="ticks">
+          <li><b>One robot or the whole line</b> in the same panel.</li>
+          <li><b>SHIFT:</b> good units, rejects, units an hour, each robot's time working and waiting.</li>
+          <li><b>Digital twin:</b> the live 3D simulation inside the HMI, on a phone too.</li>
+          <li><b>Safe from away:</b> over an encrypted link a phone can only watch and press FEED HOLD.</li>
+        </ul>
+      </div>
+      <figure><a href="/media/hmi-line.jpg"><img src="/media/hmi-line.jpg" alt="HMI showing every robot of a line" loading="lazy" /></a>
+        <figcaption><b>LINE</b>Every robot of the line, where it is and what it does.</figcaption></figure>
+    </div>
+    <div class="grid g3" style="margin-top:56px">
+      <figure><a href="/media/hmi-shift.jpg"><img src="/media/hmi-shift.jpg" alt="HMI shift screen" loading="lazy" /></a><figcaption><b>SHIFT</b>The shift in exact figures.</figcaption></figure>
+      <figure><a href="/media/hmi-position.jpg"><img src="/media/hmi-position.jpg" alt="HMI position screen" loading="lazy" /></a><figcaption><b>POSITION</b>As the robot's controller shows it.</figcaption></figure>
+      <figure><a href="/media/shift-board.jpg"><img src="/media/shift-board.jpg" alt="Shift board" loading="lazy" /></a><figcaption><b>Shift board</b>On a second screen or any phone by QR code.</figcaption></figure>
+      <figure class="wide"><a href="/media/hmi-phone.jpg"><img src="/media/hmi-phone.jpg" alt="The HMI on a phone" loading="lazy" /></a><figcaption><b>On a phone</b>Progress, path and position, nothing to install.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="engineering" class="night">
+  <div class="wrap">
+    <p class="eyebrow">Engineering highlights</p>
+    <h2>What was hard, and how it was solved.</h2>
+    <div class="grid g3">
+      <div class="hl"><span class="big">4.9 s instead of 101 s</span><h3>Placement search on the GPU</h3><p>Where the part and robot should stand, searched over every point, all eight arm postures and every collision. CUDA kernels through CuPy, one GPU thread per candidate, the same answer checked point by point.</p></div>
+      <div class="hl"><span class="big">Every solution, in microseconds</span><h3>Closed-form IK in C++</h3><p>A spherical-wrist solver for FANUC and ABB arms read from their URDF, and the UR solver with calibrated DH values, behind pybind11. <a href="https://github.com/Aakashluharpanchal/analytic-ik">Open source →</a></p></div>
+      <div class="hl"><span class="big">Within 0.25 mm</span><h3>Several robots on one part</h3><p>Seven robots in one simulation with hand-overs, tool changes and a held part being polished. The line check measures the pad's stand-off on the held part and that nothing slips.</p></div>
+      <div class="hl"><span class="big">25 % → 7 % CPU</span><h3>Found by measuring</h3><p>Each robot program decoded the whole line's TF. Forward kinematics from the URDF gave the same poses to 0.00001 mm. A shutdown crash under secure DDS was traced through a core dump. <a href="https://github.com/Aakashluharpanchal/urdf-fk">Open source →</a></p></div>
+      <div class="hl"><span class="big">CAD to paths</span><h3>Any surface</h3><p>STEP AP242 and meshes, meshed with gmsh, become tool-aware paths on curved surfaces, with tool frames, stand-off and keep-out masks.</p></div>
+      <div class="hl"><span class="big">Built like a product</span><h3>Secure and tested</h3><p>Secure ROS 2 (SROS2), operator roles, a TLS gateway to MQTT and OPC UA. 31 end-to-end checks drive the real program headless; a push is only allowed after all of them pass.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <p class="eyebrow">AI in the cell</p>
+    <h2>Any AI model, one block of a workflow.</h2>
+    <p class="lead">A vision file (ONNX), a local language model (llama.cpp, Ollama, vLLM) or Claude in the cloud can answer a question in a workflow,
+      behind the same safety rules as everything else. A model that is unsure, slow or silent never counts as a pass, and on a real robot an AI answer only advises.
+      Image detection on the line and learning from the plant are planned, not built yet.</p>
+    <div class="chips">
+      <span class="chip">ROS 2</span><span class="chip">MoveIt 2</span><span class="chip">Gazebo</span><span class="chip">ros2_control</span>
+      <span class="chip">C++</span><span class="chip">Python</span><span class="chip">pybind11</span><span class="chip">CUDA / CuPy</span>
+      <span class="chip">Qt</span><span class="chip">VTK</span><span class="chip">WebGL</span><span class="chip">gmsh</span>
+      <span class="chip">SROS2</span><span class="chip">MQTT / OPC UA</span><span class="chip">ONNX</span><span class="chip">LLMs</span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Where it stands</p>
+    <h2>Honest status.</h2>
+    <div class="status">
+      <div class="card"><h3>Proven, in simulation</h3>
+        <ol>
+          <li>CAD → toolpaths → placement → run, traced in 3D.</li>
+          <li>A part polished, measured and corrected into spec (simulated measurements).</li>
+          <li>The real-robot path on the maker's driver with mock hardware.</li>
+          <li>Seven robots on three lines making one product, with a failing part reworked and rejected.</li>
+        </ol></div>
+      <div class="card"><h3>Next</h3>
+        <ol>
+          <li>First runs on a physical arm, at a low speed limit.</li>
+          <li>Real cell I/O: gripper, gauge and pad changer.</li>
+          <li>Force-controlled contact for constant polishing pressure.</li>
+          <li>FANUC and ABB execution; image detection on the line.</li>
+        </ol></div>
+    </div>
+  </div>
+</section>
+
+<section id="source" class="night" style="text-align:center">
+  <div class="wrap">
+    <p class="eyebrow">Source code</p>
+    <h2>Want to see the code?</h2>
+    <p class="lead" style="margin:0 auto">The source of Robot Process Studio is private. Employers and partners can see it on request:
+      a live demo, a guided walk through the code, or time-limited access to the repository.</p>
+    <div class="buttons">
+      <a class="btn" href="/#contact">Get in touch</a>
+      <a class="btn ghost" href="https://github.com/Aakashluharpanchal/robot-process-studio">Showcase on GitHub</a>
+      <a class="btn ghost" href="https://github.com/Aakashluharpanchal/analytic-ik">analytic-ik</a>
+      <a class="btn ghost" href="https://github.com/Aakashluharpanchal/urdf-fk">urdf-fk</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Aakash Luharpanchal. Robot Process Studio, all rights reserved.</span>
+    <span>Universal Robots arms shown: © Universal Robots A/S, used under its Graphical Documentation terms.</span>
+  </div>
+</footer>
+
+</body>
+</html>
