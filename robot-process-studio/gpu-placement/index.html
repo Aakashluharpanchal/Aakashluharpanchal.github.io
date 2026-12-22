@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<title>From 20 minutes to 4.9 seconds: a GPU search for robot-cell layout — Aakash Luharpanchal</title>
+<meta name="description" content="How I made Robot Process Studio's Best placement search about 240 times faster: profiling, exact pruning, CMA-ES, and CUDA kernels on a laptop GPU, with the same answer." />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="From 20 minutes to 4.9 seconds: a GPU search for robot-cell layout" />
+<meta property="og:description" content="Profiling, exact pruning and CUDA kernels on a laptop GPU, with the same answer as the CPU." />
+<meta property="og:image" content="https://aakashluharpanchal.github.io/media/studio-setup.jpg" />
+<style>
+  :root {
+    --ink: #1d1d1f; --muted: #6e6e73; --subtle: #86868b; --line: #d2d2d7;
+    --page: #ffffff; --section: #f5f5f7; --blue: #0071e3; --blue-dark: #2997ff;
+    --night: #000000; --night-card: #1d1d1f; --night-muted: #a1a1a6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+                 "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink); background: var(--page);
+    -webkit-font-smoothing: antialiased; line-height: 1.5;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  section { padding: 96px 0; }
+  .alt { background: var(--section); }
+  .night { background: var(--night); color: #f5f5f7; }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .12em;
+             text-transform: uppercase; color: var(--blue); margin-bottom: 14px; }
+  .night .eyebrow { color: var(--blue-dark); }
+  h1 { font-size: clamp(2.8rem, 7vw, 5.2rem); line-height: 1.04;
+       letter-spacing: -.04em; font-weight: 700; }
+  h2 { font-size: clamp(2rem, 4.2vw, 3.2rem); line-height: 1.08;
+       letter-spacing: -.03em; font-weight: 700; margin-bottom: 18px; }
+  h3 { font-size: 20px; letter-spacing: -.01em; font-weight: 600; margin-bottom: 8px; }
+  .lead { font-size: clamp(1.1rem, 2vw, 1.4rem); color: var(--muted);
+          max-width: 760px; line-height: 1.45; }
+  .night .lead { color: var(--night-muted); }
+  p + p { margin-top: 12px; }
+
+  /* top bar */
+  .bar { position: sticky; top: 0; z-index: 10; backdrop-filter: saturate(180%) blur(20px);
+         background: rgba(255,255,255,.78); border-bottom: 1px solid rgba(0,0,0,.08); }
+  .bar .wrap { display: flex; align-items: center; justify-content: space-between; height: 52px; }
+  .bar a { color: var(--ink); font-size: 14px; }
+  .bar nav { display: flex; gap: 24px; }
+  .bar nav a { color: var(--muted); }
+  @media (max-width: 720px) { .bar nav { display: none; } }
+
+  /* hero */
+  .hero { padding: 96px 0 72px; text-align: center; }
+  .hero .lead { margin: 22px auto 0; }
+  .by { margin-top: 18px; font-size: 15px; color: var(--night-muted); }
+  .film { margin-top: 56px; border-radius: 22px; overflow: hidden; background: #000;
+          box-shadow: 0 30px 90px rgba(0,113,227,.18), 0 20px 60px rgba(0,0,0,.6); }
+  .film video { display: block; width: 100%; height: auto; }
+  .note { font-size: 13px; color: var(--subtle); margin-top: 14px; }
+  .buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
+  .btn { display: inline-block; padding: 12px 24px; border-radius: 980px; font-size: 15px;
+         font-weight: 500; background: var(--blue); color: #fff; }
+  .btn:hover { background: #0077ed; text-decoration: none; }
+  .btn.ghost { background: transparent; color: var(--blue-dark); border: 1px solid #424245; }
+  .btn.ghost:hover { border-color: var(--blue-dark); }
+
+  /* numbers */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+           gap: 12px; margin-top: 56px; text-align: left; }
+  .stat { background: var(--night-card); border-radius: 18px; padding: 24px; }
+  .stat b { display: block; font-size: 36px; letter-spacing: -.03em; color: #f5f5f7; }
+  .stat span { display: block; font-size: 14px; color: var(--night-muted); margin-top: 4px; }
+
+  /* cards */
+  .grid { display: grid; gap: 14px; margin-top: 48px; }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  @media (max-width: 520px) { .g2 { grid-template-columns: 1fr; } }
+  .card { background: var(--page); border-radius: 18px; padding: 28px; }
+  .alt .card { background: var(--page); }
+  section:not(.alt):not(.night) .card { background: var(--section); }
+  .card p { color: var(--muted); font-size: 15px; }
+  .num { display: inline-flex; width: 30px; height: 30px; border-radius: 50%;
+         background: var(--blue); color: #fff; font-size: 14px; font-weight: 600;
+         align-items: center; justify-content: center; margin-bottom: 14px; }
+
+  /* pictures */
+  figure { border-radius: 18px; overflow: hidden; background: var(--page);
+           box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+  section:not(.alt) figure { background: var(--section); }
+  figure a { display: block; }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { padding: 16px 20px 20px; font-size: 14px; color: var(--muted); }
+  figcaption b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 2px; }
+  .wide { grid-column: 1 / -1; }
+
+  /* split rows */
+  .split { display: grid; grid-template-columns: 1fr 1.25fr; gap: 56px; align-items: center; }
+  .split.flip { grid-template-columns: 1.25fr 1fr; }
+  .split.flip > :first-child { order: 2; }
+  @media (max-width: 900px) { .split, .split.flip { grid-template-columns: 1fr; gap: 32px; }
+                              .split.flip > :first-child { order: 0; } }
+  ul.ticks { list-style: none; margin-top: 20px; }
+  ul.ticks li { position: relative; padding-left: 26px; margin-top: 10px; color: var(--muted); font-size: 16px; }
+  ul.ticks li::before { content: ""; position: absolute; left: 0; top: 9px; width: 10px; height: 10px;
+                        border-radius: 50%; background: var(--blue); }
+  ul.ticks b { color: var(--ink); font-weight: 600; }
+
+  /* highlights */
+  .hl { background: var(--night-card); border-radius: 18px; padding: 28px; }
+  .hl h3 { color: #f5f5f7; }
+  .hl p { color: var(--night-muted); font-size: 15px; }
+  .hl .big { font-size: 15px; color: var(--blue-dark); font-weight: 600; margin-bottom: 8px; display: block; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+  .chip { font-size: 13px; padding: 6px 14px; border-radius: 980px; background: var(--page);
+          border: 1px solid var(--line); color: var(--ink); }
+
+  .status { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 40px; }
+  .status ol { margin: 10px 0 0 20px; color: var(--muted); font-size: 15px; }
+  .status li { margin-top: 6px; }
+
+  footer { padding: 48px 0 64px; font-size: 13px; color: var(--subtle); border-top: 1px solid var(--line); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  .narrow { max-width: 860px; }
+  .narrow .g3 { grid-template-columns: repeat(3, 1fr); }
+  .narrow .stats { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 760px) { .narrow .g3, .narrow .stats { grid-template-columns: 1fr; } }
+  h1.article { font-size: clamp(2.4rem, 5.4vw, 4.2rem); }
+  section p { font-size: 18px; line-height: 1.6; }
+  section .card p, section .hl p { font-size: 15px; }
+  .muted { color: var(--muted); }
+  #problem p, #measure p, #search > .wrap > p, #trust p { color: #333336; }
+  .night p { color: var(--night-muted); }
+  .callout { margin: 28px 0; padding: 24px 28px; border-radius: 18px; background: var(--section);
+             font-size: 20px; line-height: 1.5; border-left: 4px solid var(--blue); }
+  table.data { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 15px; background: var(--page); border-radius: 14px; overflow: hidden; }
+  table.data th, table.data td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  table.data th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); font-weight: 600; }
+  table.data td:last-child, table.data th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  table.data tr.hl-row td { color: var(--blue); font-weight: 600; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin: 32px 0; }
+  @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
+  .kernels { margin: 28px 0; border-radius: 18px; background: var(--night-card); padding: 8px 24px; }
+  .kernels div { display: grid; grid-template-columns: 170px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid #333336; font-size: 15px; }
+  .kernels div:last-child { border-bottom: 0; }
+  .kernels code { color: var(--blue-dark); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+  .kernels span { color: var(--night-muted); }
+  @media (max-width: 600px) { .kernels div { grid-template-columns: 1fr; gap: 4px; } }
+  h3.sub { color: #f5f5f7; font-size: 24px; margin: 48px 0 0; }
+  pre.code { margin: 40px 0 10px; padding: 24px; border-radius: 18px; background: #0d1117; overflow-x: auto;
+             font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.6; color: #e6edf3; }
+  pre.code .c { color: #8b949e; } pre.code .k { color: #ff7b72; }
+  .note code { font-family: ui-monospace, monospace; }
+  .chart { margin: 56px 0 0; background: var(--night-card); border-radius: 18px; padding: 28px; }
+  .chart-title { color: #f5f5f7 !important; font-weight: 600; font-size: 16px !important; margin-bottom: 18px; }
+  .bar-row { display: grid; grid-template-columns: 250px 1fr 80px; gap: 14px; align-items: center; margin: 12px 0; }
+  .bar-row .lab { font-size: 14px; color: var(--night-muted); }
+  .bar-row .track { height: 22px; background: #2c2c2e; border-radius: 4px; overflow: hidden; }
+  .bar-row .fill { display: block; height: 100%; border-radius: 0 4px 4px 0; min-width: 4px; }
+  .bar-row .fill.cpu { background: #8e8e93; } .bar-row .fill.gpu { background: var(--blue-dark); }
+  .bar-row:hover .lab { color: #f5f5f7; }
+  .bar-row .val { font-size: 15px; color: #f5f5f7; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar-row .val.strong { color: var(--blue-dark); font-weight: 700; }
+  .chart-note { font-size: 13px !important; color: var(--subtle) !important; margin-top: 16px; line-height: 1.5 !important; }
+  @media (max-width: 640px) { .bar-row { grid-template-columns: 1fr 70px; } .bar-row .lab { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a href="/robot-process-studio/">← Robot Process Studio</a>
+    <nav>
+      <a href="#problem">The problem</a>
+      <a href="#measure">Measure</a>
+      <a href="#search">Search less</a>
+      <a href="#gpu">GPU</a>
+      <a href="#trust">Trust</a>
+    </nav>
+  </div>
+</header>
+
+<section class="night hero">
+  <div class="wrap" style="max-width:1040px">
+    <p class="eyebrow">Technical write-up · Robot Process Studio</p>
+    <h1 class="article">Where should the part stand?<br/>From 20 minutes to 4.9&nbsp;seconds.</h1>
+    <p class="lead" style="margin:22px auto 0">How I made a robot-cell layout search about 240 times faster. First by measuring and searching less, then by moving every check onto a laptop GPU, without changing a single answer.</p>
+    <p class="by">Aakash Luharpanchal · December 2026 · about 8 minutes to read</p>
+  </div>
+</section>
+
+<section id="problem">
+  <div class="wrap narrow">
+    <p class="eyebrow">The problem</p>
+    <h2>Six numbers decide whether a robot can polish a part.</h2>
+    <p>A part sits on a fixture in front of the robot. Its place is six numbers: X, Y, Z and three turns, W, P and R. Put it in the wrong place and the arm can't reach part of the surface. It may also hit the fixture, or need big, slow joint moves to get from one point to the next. Integrators usually find a good place by trial and error on the shop floor.</p>
+    <p>Robot Process Studio's <b>Best placement</b> finds it instead. Each candidate place gets a score, and the score takes a lot of work:</p>
+    <ul class="ticks">
+      <li><b>Every point</b> of the surface to polish: 252 on a 360 mm plate.</li>
+      <li><b>Every pad spin</b> about the surface normal: 6.</li>
+      <li><b>Every arm posture</b> that reaches it: up to 8 closed-form IK answers.</li>
+      <li>For each posture, its <b>joint limits</b>, its <b>dexterity</b> (how far it is from a singularity) and its <b>collisions</b>: the arm against the table, the part, the fixture and itself, and the spindle against the part.</li>
+      <li>Then the <b>path of least joint travel</b> through all the points, by dynamic programming. This is the tie-break between places that reach everything comfortably.</li>
+    </ul>
+    <div class="callout">
+      <b>18,144</b> candidate places × 252 points × 6 spins × 8 postures = <b>219 million</b> arm postures to check, each against thousands of surface points.
+    </div>
+    <p>The first version scored every place on six CPU workers. With nothing locked, that took <b>1,200 s, or 20 minutes</b>. Nobody waits 20 minutes for a button.</p>
+  </div>
+</section>
+
+<section id="measure" class="alt">
+  <div class="wrap narrow">
+    <p class="eyebrow">Step 1 · Measure before changing anything</p>
+    <h2>The obvious bottleneck wasn't the bottleneck.</h2>
+    <p>The natural guess is inverse kinematics. So I profiled one place, scoring 126 places in one process with every part timed:</p>
+    <table class="data">
+      <thead><tr><th>Part of one score</th><th>Share of the time</th></tr></thead>
+      <tbody>
+        <tr><td>Collision: arm (capsules against point clouds, itself, the table)</td><td>53.0 %</td></tr>
+        <tr><td>Collision: tool (spindle body, pad on the fixture)</td><td>25.3 %</td></tr>
+        <tr><td>Jacobian and dexterity (an SVD per IK answer)</td><td>10.9 %</td></tr>
+        <tr><td>Tool poses</td><td>4.5 %</td></tr>
+        <tr class="hl-row"><td>Inverse kinematics</td><td>2.7 %</td></tr>
+        <tr><td>Joint travel (dynamic programming)</td><td>2.4 %</td></tr>
+      </tbody>
+    </table>
+    <p>IK was <b>2.7 %</b> of the time and collisions were <b>78 %</b>. I still replaced the IK with a C++ closed-form solver behind pybind11 (now open source as <a href="https://github.com/Aakashluharpanchal/analytic-ik">analytic-ik</a>). IK got 4.4 times faster, and the run time barely moved. That confirmed the profile: the real cost was the sheer number of collision checks.</p>
+  </div>
+</section>
+
+<section id="search">
+  <div class="wrap narrow">
+    <p class="eyebrow">Step 2 · Search less before computing faster</p>
+    <h2>Never check what can't win.</h2>
+    <div class="steps">
+      <div class="card"><h3>A reach bound, before any IK</h3><p>The pad on a point fixes where the wrist centre must be. A UR5 can't put its wrist centre more than 0.918 m from its shoulder: 400,000 random postures give 0.91841 m at most, and a test checks that no IK exists beyond it. Places with a point clearly out of reach can't win. <b>7,425 of 18,144 places are dropped in a fraction of a second.</b></p></div>
+      <div class="card"><h3>Coarse to fine, without losing the winner</h3><p>Every remaining place is first scored on 32 points. The obvious rule, keeping the top N by coarse joint travel, would have lost the winner: it ranked #65, #207 and #8 of 1,178 on 16, 32 and 64 points. I measured that first. The rule I chose keeps every place whose coarse <i>score</i> equals the best. That is safe, because a place comfortable on every point is comfortable on any subset of them.</p></div>
+      <div class="card"><h3>CMA-ES, seeded from the grid</h3><p>Seeded from the coarse winner, CMA-ES got stuck in the wrong posture branch (1,776° of travel). Seeded from the grid's winner, it refines between grid points: <b>1,725° instead of 1,750°</b>, the same score, and the grid's answers stay in the running, so it can never do worse.</p></div>
+      <div class="card"><h3>One IK per point</h3><p>The pad is round, so joint 6 is free. Solving with joint 6 left free gives one IK per point instead of six pad spins: <b>4.1 times faster</b> on a real job, with the same answer.</p></div>
+    </div>
+    <p>With these, the same search on the CPU dropped from 1,200 s to <b>365 s</b>. After a later round of refinements it came to about <b>100 s</b> on six workers. Every winner was 100 % comfortable, and MoveIt confirmed every posture against the full robot meshes.</p>
+  </div>
+</section>
+
+<section id="gpu" class="night">
+  <div class="wrap narrow">
+    <p class="eyebrow">Step 3 · Every check on the GPU</p>
+    <h2>One GPU thread per candidate posture.</h2>
+    <p>100 s was still too slow for a button you press while laying out a cell. The work is the same small test, millions of times over, which is exactly what a GPU is good at. I wrote the whole scoring as CUDA kernels, compiled through CuPy, one GPU thread per candidate:</p>
+    <div class="kernels">
+      <div><code>ik_kernel</code><span>one thread per point and pad spin: every closed-form IK answer, each checked</span></div>
+      <div><code>measure_kernel</code><span>one thread per answer: joint-limit margin and dexterity</span></div>
+      <div><code>arm_kernel</code><span>one thread per answer: the arm's capsules against the table, itself, the part and the fixture</span></div>
+      <div><code>tool_kernel</code><span>one thread per point and spin: the spindle and pad against the part and fixture</span></div>
+      <div><code>select_kernel</code><span>one thread per point: its most comfortable collision-free posture</span></div>
+      <div><code>travel_kernel</code><span>one block per place: the path of least joint travel over all points</span></div>
+    </div>
+    <h3 class="sub">Three decisions that made it work</h3>
+    <div class="grid g3">
+      <div class="hl"><span class="big">Exact, not approximate</span><h3>A KD-tree on the GPU</h3><p>The part and fixture are a KD-tree of surface points, flattened into arrays. "Is any point nearer than r?" gets the same exact answer the CPU's SciPy cKDTree gives.</p></div>
+      <div class="hl"><span class="big">Know the hardware</span><h3>Single precision first</h3><p>A laptop RTX 3050 runs double precision at 1/64 of single-precision speed. So every collision test runs in float32 first. Only a test within 0.1 mm of its limit runs again in float64, so the final answer is always double precision's.</p></div>
+      <div class="hl"><span class="big">Fused kernels</span><h3>No library glue</h3><p>Batched small matrix maths and SVDs through the GPU library were slow on this card. Hand-written fused kernels do the work instead: a float32 Jacobi SVD with a float64 polish for dexterity.</p></div>
+    </div>
+    <pre class="code"><code><span class="c">// One thread per IK answer: does the arm touch anything?</span>
+<span class="k">int</span> hit = arm_check&lt;<span class="k">float</span>&gt;(q, to_part, box32, kids, span, pts32,
+                           (<span class="k">float</span>)SLACK32);      <span class="c">// fast: float32</span>
+<span class="k">if</span> (hit == 2) {                                  <span class="c">// too close to call</span>
+  atomicAdd(recheck, 1);
+  hit = arm_check&lt;<span class="k">double</span>&gt;(q, to_part, box, kids, span, pts, 0.0);
+}                                                 <span class="c">// exact: float64</span>
+arm_free_out[i] = hit == 0;</code></pre>
+    <p class="note" style="text-align:left">An extract from <code>arm_kernel</code>. The arm's chain, capsules and limits are written into the CUDA source as constants, so each arm and tool compiles once. The compiled code is cached on disk, and the first run on a computer takes about 2.5 s longer.</p>
+
+    <div class="chart" role="img" aria-label="Best placement on a 360 mm plate, nothing locked: 1,200 s scoring every place; 365 s after searching less; about 100 s after later refinements; 4.9 s on the GPU">
+      <p class="chart-title">Best placement, 360 mm plate, nothing locked (18,144 candidate places)</p>
+      <div class="bar-row" title="October 2026: every place scored, 6 CPU workers: 1,200 s"><span class="lab">Every place scored · 6 CPU workers</span><span class="track"><span class="fill cpu" style="width:100%"></span></span><span class="val">1,200 s</span></div>
+      <div class="bar-row" title="October 2026: reach bound, coarse to fine, CMA-ES · 6 CPU workers: 365 s"><span class="lab">Search less · 6 CPU workers</span><span class="track"><span class="fill cpu" style="width:30.4%"></span></span><span class="val">365 s</span></div>
+      <div class="bar-row" title="December 2026: one IK per point and later refinements · 6 CPU workers: 101 s"><span class="lab">Refined · 6 CPU workers</span><span class="track"><span class="fill cpu" style="width:8.4%"></span></span><span class="val">101 s</span></div>
+      <div class="bar-row" title="December 2026: every check on a laptop RTX 3050: 4.9 s"><span class="lab">Every check on the GPU · laptop RTX 3050</span><span class="track"><span class="fill gpu" style="width:0.41%"></span></span><span class="val strong">4.9 s</span></div>
+      <p class="chart-note">Measured on one laptop (Intel i5-11300H, RTX 3050 Laptop GPU shared with other work). The search's rules were refined between October and December; the 101 s and 4.9 s runs are the same search, with the same answer.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>20×</b><span>faster than six CPU workers on the same search: 101 s → 4.9 s</span></div>
+      <div class="stat"><b>≈240×</b><span>faster than the first version: 1,200 s → 4.9 s</span></div>
+      <div class="stat"><b>12×</b><span>with two turns locked: 30.9 s → 2.6 s</span></div>
+      <div class="stat"><b>≈90×</b><span>one CPU core's throughput: 400 places scored in about 1.6 s</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="trust" class="alt">
+  <div class="wrap narrow">
+    <p class="eyebrow">Step 4 · A faster answer must be the same answer</p>
+    <h2>Speed is worthless if you can't trust it.</h2>
+    <ul class="ticks">
+      <li><b>The GPU and the CPU agree.</b> Tests compare them point by point: reached, collision-free, score and dexterity. The full search gives the same rows and the same best place. Only exact ties can differ, in floating-point noise.</li>
+      <li><b>MoveIt checks the winner.</b> On five benchmark parts (a plate, convex and concave spheres, an asphere), every posture of every winner was collision-free against the full robot meshes.</li>
+      <li><b>I audited the fast collision model against MoveIt:</b> 4,695 postures over 40 places and 4 parts. It wrongly accepted 0.25 %, all of them forearm against wrist, a pair the fast model skipped. It wrongly rejected about 15 % of arm rejects, because the shoulder and elbow housings were modelled as spheres up to 28 mm too fat.</li>
+      <li><b>I built a fix and measured its cost.</b> A second, finer check runs only for the capsules' rejects: a 1 mm distance grid per link, including the forearm–wrist pair. Agreement with MoveIt rose to 94–98 %, with no false accepts. It costs about 5 times the time (26 s on the GPU), so it's a switch, <b>Fine collisions</b>, off by default.</li>
+    </ul>
+    <p>If there's no card, or the GPU path can't handle the arm, the GPU search stops and says why. That happens for arms solved numerically, and for arms without fitted collision shapes. The CPU search remains available, and nothing ever gives a silent wrong answer.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap narrow">
+    <p class="eyebrow">What I'd tell another engineer</p>
+    <h2>Four lessons.</h2>
+    <div class="steps">
+      <div class="card"><span class="num">1</span><h3>Profile first</h3><p>IK was the suspected bottleneck and took 2.7 % of the time.</p></div>
+      <div class="card"><span class="num">2</span><h3>Search less, then compute faster</h3><p>Exact bounds and safe pruning gave 3× before any GPU work.</p></div>
+      <div class="card"><span class="num">3</span><h3>Design for the real hardware</h3><p>On a laptop GPU, double precision is 64× slower. Float32 with an exact float64 recheck keeps both speed and correctness.</p></div>
+      <div class="card"><span class="num">4</span><h3>Prove the answer is unchanged</h3><p>Compare CPU and GPU, check the winner in MoveIt, audit the model against the reference.</p></div>
+    </div>
+    <p class="muted" style="margin-top:32px">Proposed but not built yet: a learned reachability model in which the AI proposes places and the exact checker decides.</p>
+  </div>
+</section>
+
+<section class="night" style="text-align:center">
+  <div class="wrap narrow">
+    <h2>Want to go through it in detail?</h2>
+    <p class="lead" style="margin:0 auto">The source of Robot Process Studio is private. I'm happy to walk through this search, its kernels and its tests in an interview or a call.</p>
+    <div class="buttons">
+      <a class="btn" href="/#contact">Get in touch</a>
+      <a class="btn ghost" href="/robot-process-studio/">Robot Process Studio</a>
+      <a class="btn ghost" href="https://github.com/Aakashluharpanchal/analytic-ik">analytic-ik</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Aakash Luharpanchal. All rights reserved.</span>
+    <span>All runs in simulation, on the optimiser's model of the cell, checked in MoveIt.</span>
+  </div>
+</footer>
+
+</body>
+</html>
