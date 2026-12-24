@@ -1,32 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <defs>
-    <linearGradient id="bg" x1="10" y1="8" x2="56" y2="58" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#152530" />
-      <stop offset="1" stop-color="#071015" />
-    </linearGradient>
-    <linearGradient id="ring" x1="14" y1="16" x2="52" y2="48" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#74D8D0" />
-      <stop offset="1" stop-color="#F28A54" />
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="18" fill="url(#bg)" />
-  <path d="M12 20H52" stroke="#233845" stroke-width="1.2" />
-  <path d="M12 32H52" stroke="#233845" stroke-width="1.2" />
-  <path d="M12 44H52" stroke="#233845" stroke-width="1.2" />
-  <path d="M20 12V52" stroke="#233845" stroke-width="1.2" />
-  <path d="M32 12V52" stroke="#233845" stroke-width="1.2" />
-  <path d="M44 12V52" stroke="#233845" stroke-width="1.2" />
-  <rect x="14" y="14" width="36" height="36" rx="14" stroke="url(#ring)" stroke-width="2.4" />
-  <text
-    x="32"
-    y="39"
-    text-anchor="middle"
-    font-family="Verdana, sans-serif"
-    font-size="20"
-    font-weight="700"
-    letter-spacing="2"
-    fill="#F4EFE6"
-  >
-    AL
-  </text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The mark of Robot Process Studio and Aakash Luharpanchal: a blue half-disc in a half-ring. -->
+  <rect width="64" height="64" rx="14" fill="#182129"/>
+  <g transform="translate(7.8 7.8) scale(0.192)">
+    <path d="M96 64.5A63 63 0 0 0 96 190.5Z" fill="#0275fa"/>
+    <path d="M98 11.5H104.5A114.5 114.5 0 0 1 104.5 240.5H98V205.5H104.5A79.5 79.5 0 0 0 104.5 46.5H98Z" fill="#fcfdfe"/>
+  </g>
 </svg>
